@@ -1,10 +1,14 @@
 import axios from 'axios';
 import { authStorage } from './authStorage';
 
-const baseURL = import.meta.env.VITE_API_URL || '/api';
+const API = import.meta.env.VITE_API_URL;
+
+if (!API) {
+  throw new Error('Missing VITE_API_URL. Configure it in client/.env or Vercel environment variables.');
+}
 
 const api = axios.create({
-  baseURL,
+  baseURL: API,
   headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 });
@@ -27,7 +31,7 @@ api.interceptors.response.use(
       try {
         const refreshToken = authStorage.getRefreshToken();
         if (refreshToken) {
-          const res = await axios.post(`${baseURL}/auth/refresh`, { refreshToken });
+          const res = await axios.post(`${API}/auth/refresh`, { refreshToken });
           const { accessToken } = res.data;
           authStorage.setToken(accessToken);
           originalRequest.headers.Authorization = `Bearer ${accessToken}`;
