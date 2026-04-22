@@ -4,9 +4,10 @@
   "description": "Production-ready Real Estate Portal with React, Node.js, Express, and MongoDB",
   "main": "server/index.js",
   "scripts": {
-    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "sync-client-env": "node scripts/sync-client-env.js",
+    "dev": "npm run sync-client-env && concurrently \"npm run server\" \"npm run client\"",
     "server": "cd server && nodemon server.js",
-    "client": "cd client && npm run dev",
+    "client": "npm run sync-client-env && cd client && npm run dev",
     "install-all": "npm install && cd server && npm install && cd ../client && npm install"
   },
   "keywords": ["real-estate", "react", "nodejs", "mongodb", "express"],

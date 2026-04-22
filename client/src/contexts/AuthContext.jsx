@@ -1,50 +1,47 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../lib/api';
+import { authStorage } from '../lib/authStorage';
 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token'));
+  // Initialize directly from sessionStorage (tab-local) via authStorage helper
+  const [user, setUser] = useState(authStorage.getUser());
+  const [token, setToken] = useState(authStorage.getToken());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    if (storedUser && token) {
-      try { 
-        setUser(JSON.parse(storedUser)); 
-        // Silently fetch fresh user profile on load to prevent stale local storage state
-        api.get('/auth/me')
-          .then(res => {
-            const freshUser = res.data.user;
-            setUser(freshUser);
-            localStorage.setItem('user', JSON.stringify(freshUser));
-          })
-          .catch(() => { /* Token might be expired, let interceptors handle it */ });
-      } catch { }
+    const currentToken = authStorage.getToken();
+    if (currentToken) {
+      // Silently fetch fresh user profile to avoid stale state
+      api.get('/auth/me')
+        .then(res => {
+          const freshUser = res.data.user;
+          setUser(freshUser);
+          authStorage.setUser(freshUser);
+        })
+        .catch(() => {
+          // Token expired or invalid — let API interceptor handle redirect
+        });
     }
     setLoading(false);
-  }, [token]);
+  }, []); // Run once on mount, per tab
 
   const login = (userData, accessToken, refreshToken) => {
     setUser(userData);
     setToken(accessToken);
-    localStorage.setItem('token', accessToken);
-    localStorage.setItem('refreshToken', refreshToken);
-    localStorage.setItem('user', JSON.stringify(userData));
+    authStorage.setAll(accessToken, refreshToken, userData);
   };
 
   const logout = () => {
     setUser(null);
     setToken(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
+    authStorage.clearAll();
   };
 
   const updateUser = (userData) => {
     setUser(userData);
-    localStorage.setItem('user', JSON.stringify(userData));
+    authStorage.setUser(userData);
   };
 
   const syncUser = async () => {
@@ -54,7 +51,7 @@ export const AuthProvider = ({ children }) => {
         updateUser(res.data.user);
       }
     } catch (err) {
-       console.error("Failed to sync user:", err);
+      console.error('Failed to sync user:', err);
     }
   };
 
